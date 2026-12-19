@@ -6,32 +6,38 @@ const { FieldValue } = require("firebase-admin/firestore");
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret, defineString } = require("firebase-functions/params");
 const { SignedDataVerifier } = require("@apple/app-store-server-library");
-const { requestClientKey, verifyAppAttestation } = require("./app-check");
-const { buildPrompt, clientError, serverError, stripMarkdownFence, validateStoryRequest, validateStoryResponse } = require("./story");
+const { verifyAppAttestation } = require("./app-check");
+const { clientError, validateStoryRequest } = require("./story");
+const { generateStoryWithGroq } = require("./groq-stories");
 const { fetchSupportedLanguages, translateWithGoogle, validateTranslationRequest } = require("./translation");
 const { getDailyStory } = require("./daily-story");
 const { verifySubscriptionTransaction, PRODUCT_ID } = require("./subscription");
 
 admin.initializeApp();
 
-const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
+const GROQ_API_KEY = defineSecret("GROQ_API_KEY");
 const APPLE_ROOT_CERT_BASE64 = defineSecret("APPLE_ROOT_CERT_BASE64");
 const GOOGLE_TRANSLATE_API_KEY = defineSecret("GOOGLE_TRANSLATE_API_KEY");
 const IOS_APP_ID = defineString("IOS_APP_ID");
 const BUNDLE_ID = defineString("BUNDLE_ID", { default: "mkim.LingoLog" });
 const APPLE_APP_ID = defineString("APPLE_APP_ID", { default: "" });
-const APP_STORE_ENVIRONMENT = defineString("APP_STORE_ENVIRONMENT", { default: "Sandbox" });
+const APP_STORE_ENVIRONMENT = defineString("APP_STORE_ENVIRONMENT", { default: "Production" });
 const DEV_SKIP_APPLE_VERIFICATION = defineString("DEV_SKIP_APPLE_VERIFICATION", { default: "false" });
 
 const DAILY_STORIES_PRODUCT_ID = PRODUCT_ID;
-const GEMINI_MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent";
 const TRANSLATION_RATE_LIMIT = 60;
 const TRANSLATION_RATE_WINDOW_MS = 60 * 1000;
 const LANGUAGE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 let cachedGoogleLanguages = null;
 let cachedGoogleLanguagesExpiresAt = 0;
 
-exports.generateDailyStory = onRequest({ cors: false, secrets: [GEMINI_API_KEY, APPLE_ROOT_CERT_BASE64], timeoutSeconds: 60, memory: "512MiB" }, async (req, res) => {
+// Older builds point here and disclose Gemini. Direct them to the new build
+// before accepting any vocabulary or Apple transaction.
+exports.generateDailyStory = onRequest({ cors: false }, (_req, res) => {
+  res.status(410).json({ error: "Update LingoLog to use Daily Stories with the new provider." });
+});
+
+exports.generateDailyStoryV2 = onRequest({ cors: false, secrets: [GROQ_API_KEY, APPLE_ROOT_CERT_BASE64], timeoutSeconds: 60, memory: "512MiB" }, async (req, res) => {
   if (req.method !== "POST") {
     res.status(405).json({ error: "Use POST to generate a story." });
     return;
@@ -44,12 +50,12 @@ exports.generateDailyStory = onRequest({ cors: false, secrets: [GEMINI_API_KEY, 
       db: admin.firestore(),
       originalTransactionId: transaction.originalTransactionId,
       payload,
-      generateStory: generateStoryWithGemini,
+      generateStory: (input) => generateStoryWithGroq(GROQ_API_KEY.value(), input),
       serverTimestamp: () => FieldValue.serverTimestamp(),
     });
     res.status(200).json(story);
   } catch (error) {
-    console.error("Daily story request failed", error);
+    if (!error.statusCode || error.statusCode >= 500) console.error("Daily story request failed", error);
     res.status(error.statusCode || 500).json({ error: error.statusCode && error.statusCode < 500 ? error.message : "Story generation failed. Please try again later." });
   }
 });
@@ -60,8 +66,8 @@ exports.translation = onRequest({ cors: false, secrets: [GOOGLE_TRANSLATE_API_KE
       res.status(405).json({ error: "Use GET for languages or POST for translation." });
       return;
     }
-    const appId = await verifyAppAttestation(req, IOS_APP_ID.value());
-    await reserveTranslationRateLimit(appId, requestClientKey(req));
+    const attestationKey = await verifyAppAttestation(req, IOS_APP_ID.value());
+    await reserveTranslationRateLimit(attestationKey);
     if (req.method === "GET") {
       res.status(200).json({ languages: await supportedGoogleLanguages() });
       return;
@@ -82,9 +88,8 @@ exports.translation = onRequest({ cors: false, secrets: [GOOGLE_TRANSLATE_API_KE
   }
 });
 
-async function reserveTranslationRateLimit(appId, clientKey) {
-  const id = createHash("sha256").update(`${appId}:${clientKey}`).digest("hex");
-  const ref = admin.firestore().collection("translationRateLimits").doc(id);
+async function reserveTranslationRateLimit(attestationKey) {
+  const ref = admin.firestore().collection("translationRateLimits").doc(attestationKey);
   const now = Date.now();
   await admin.firestore().runTransaction(async (transaction) => {
     const current = (await transaction.get(ref)).data();
@@ -92,7 +97,11 @@ async function reserveTranslationRateLimit(appId, clientKey) {
     const currentWindow = now - startedAt < TRANSLATION_RATE_WINDOW_MS;
     const count = currentWindow ? Number(current && current.count) || 0 : 0;
     if (count >= TRANSLATION_RATE_LIMIT) throw clientError("Too many translation requests. Please try again shortly.", 429);
-    transaction.set(ref, { count: count + 1, windowStartedAt: currentWindow ? startedAt : now, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    transaction.set(ref, {
+      count: count + 1,
+      windowStartedAt: currentWindow ? startedAt : now,
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
   });
 }
 
@@ -114,61 +123,4 @@ async function verifySubscription(subscriptionJWS) {
     environment: APP_STORE_ENVIRONMENT.value(),
     makeVerifier: (environment) => new SignedDataVerifier([rootCert], true, environment, BUNDLE_ID.value(), appAppleId),
   });
-}
-
-async function generateStoryWithGemini(payload) {
-  const response = await fetch(`${GEMINI_MODEL_URL}?key=${GEMINI_API_KEY.value()}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: buildPrompt(payload) }] }],
-      generationConfig: {
-        temperature: 0.8,
-        topK: 40,
-        topP: 0.95,
-        maxOutputTokens: 2048,
-        responseMimeType: "application/json",
-        responseJsonSchema: {
-          type: "object",
-          required: ["title", "story", "questions"],
-          properties: {
-            title: { type: "string" },
-            story: { type: "string" },
-            questions: {
-              type: "array",
-              minItems: 4,
-              maxItems: 4,
-              items: {
-                type: "object",
-                required: ["question", "options", "correctIndex"],
-                properties: {
-                  question: { type: "string" },
-                  options: {
-                    type: "array",
-                    minItems: 4,
-                    maxItems: 4,
-                    items: { type: "string" },
-                  },
-                  correctIndex: { type: "integer", minimum: 0, maximum: 3 },
-                },
-              },
-            },
-          },
-        },
-        thinkingConfig: { thinkingLevel: "low" },
-      },
-    }),
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw serverError(data && data.error && data.error.message ? data.error.message : "Gemini failed.");
-  const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-  const textPart = Array.isArray(parts) && parts.find((part) => part && typeof part.text === "string" && !part.thought);
-  const text = textPart && textPart.text;
-  if (!text) throw serverError("Gemini returned an invalid response.");
-  try {
-    return validateStoryResponse(JSON.parse(stripMarkdownFence(text)));
-  } catch (error) {
-    if (error.statusCode) throw error;
-    throw serverError("Could not parse the story response.");
-  }
 }
