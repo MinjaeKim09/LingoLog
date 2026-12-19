@@ -53,14 +53,12 @@ struct QuizSessionView: View {
                         .foregroundStyle(Theme.Colors.accent)
                 }
             }
-            .onAppear {
-                viewModel.loadWordsForQuiz()
-            }
             .sheet(item: $viewModel.wordToEdit) { word in
                 EditWordView(word: word, dataManager: viewModel.dataManager)
             }
         }
         .navigationViewStyle(.stack)
+        .onDisappear { viewModel.endSession() }
         .overlay(
             Group {
                 if viewModel.showFeedbackOverlay {

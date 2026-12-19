@@ -1,33 +1,49 @@
 {
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : []
+  },
   "identifier" : "D7C7E4A0-4B2A-4F8E-9D1C-3E5F7A9B1C3D",
-  "nonRenewableSubscriptions" : [
+  "nonRenewingSubscriptions" : [
 
   ],
   "products" : [
 
   ],
   "settings" : {
-    "_applicationInternalID" : "0",
-    "_developerTeamID" : "5699GDC3LT",
-    "_lastSynchronizedDate" : "2026-07-03T00:00:00Z"
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : false,
+    "_billingIssuesEnabled" : false,
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "USA",
+    "_storeKitErrors" : []
   },
   "subscriptionGroups" : [
     {
       "id" : "D8F9C2E2-627B-4A57-BB97-53EF9013C4C1",
-      "localizations" : [
-        {
-          "displayName" : "Daily Stories",
-          "locale" : "en_US"
-        }
-      ],
+      "localizations" : [],
       "name" : "Daily Stories",
       "subscriptions" : [
         {
+          "adHocOffers" : [],
+          "billingPlans" : [
+            {
+              "billingPlanType" : "BILLED_UPFRONT",
+              "commitmentDisplayPrice" : "2.99",
+              "displayPrice" : "2.99",
+              "internalID" : "B4A1D97A",
+              "isEnabled" : true
+            }
+          ],
+          "codeOffers" : [],
           "displayPrice" : "2.99",
           "familyShareable" : false,
-          "groupLevel" : 1,
+          "groupNumber" : 1,
           "internalID" : "B4A1D97A-37BC-48F3-9E05-B2B43E0996D8",
-          "introductoryOffer" : null,
+          "introductoryOffers" : [],
           "localizations" : [
             {
               "description" : "Generate one AI-powered story each day using your saved vocabulary.",
@@ -39,13 +55,14 @@
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Daily Stories Monthly",
           "subscriptionGroupID" : "D8F9C2E2-627B-4A57-BB97-53EF9013C4C1",
-          "type" : "RecurringSubscription"
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
         }
       ]
     }
   ],
   "version" : {
-    "major" : 4,
-    "minor" : 0
+    "major" : 6,
+    "minor" : 3
   }
 }

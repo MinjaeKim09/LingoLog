@@ -7,7 +7,7 @@
 	<key>TermsOfServiceURL</key>
 	<string>https://www.apple.com/legal/internet-services/itunes/dev/stdeula/</string>
 	<key>DailyStoriesFunctionURL</key>
-	<string>https://us-central1-lingolog-eed1b.cloudfunctions.net/generateDailyStory</string>
+	<string>https://us-central1-lingolog-eed1b.cloudfunctions.net/generateDailyStoryV2</string>
 	<key>TranslationFunctionURL</key>
 	<string>https://us-central1-lingolog-eed1b.cloudfunctions.net/translation</string>
 </dict>

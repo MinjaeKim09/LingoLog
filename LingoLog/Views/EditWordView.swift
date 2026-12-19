@@ -8,6 +8,7 @@ struct EditWordView: View {
     @State private var editedWord = ""
     @State private var editedTranslation = ""
     @State private var editedContext = ""
+    @State private var saveError: String?
 
     var body: some View {
         NavigationStack {
@@ -19,6 +20,7 @@ struct EditWordView: View {
                         EditField(title: "Word or phrase", icon: "character.cursor.ibeam", text: $editedWord)
                         EditField(title: "Meaning", icon: "text.bubble", text: $editedTranslation)
                         EditField(title: "Memory cue", icon: "quote.bubble", text: $editedContext, optional: true)
+                        if let saveError { Text(saveError).font(.caption).foregroundStyle(Theme.Colors.error) }
                     }
                     .padding(Theme.Metrics.pagePadding)
                 }
@@ -45,7 +47,10 @@ struct EditWordView: View {
         word.translation = editedTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
         let context = editedContext.trimmingCharacters(in: .whitespacesAndNewlines)
         word.context = context.isEmpty ? nil : context
-        dataManager.save()
+        guard dataManager.save() else {
+            saveError = dataManager.storeError ?? "Could not save your changes. Please try again."
+            return
+        }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         dismiss()
     }

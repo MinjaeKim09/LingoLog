@@ -10,6 +10,8 @@ final class AddWordViewModel: ObservableObject {
     @Published private(set) var space: LanguageSpace?
     @Published private(set) var inputSide: VocabularyInputSide = .learningLanguage
     @Published private(set) var translation: String?
+    @Published private(set) var usesOnlineTranslation: Bool
+    @Published var manualTranslation = ""
     @Published var context: String = ""
     @Published var isTranslating: Bool = false
     @Published var errorMessage: String?
@@ -25,13 +27,15 @@ final class AddWordViewModel: ObservableObject {
         dataManager: DataManager,
         translationService: any VocabularyTranslating,
         languageSpaceManager: LanguageSpaceManager,
-        translationDelay: Duration = .milliseconds(500)
+        translationDelay: Duration = .milliseconds(500),
+        usesOnlineTranslation: Bool = true
     ) {
         self.dataManager = dataManager
         self.translationService = translationService
         self.translationDelay = translationDelay
         self.languageSpaceManager = languageSpaceManager
         self.space = languageSpaceManager.activeSpace
+        self.usesOnlineTranslation = usesOnlineTranslation
         
         bind()
     }
@@ -70,23 +74,39 @@ final class AddWordViewModel: ObservableObject {
         let previousTranslation = translation
         inputSide = inputSide == .learningLanguage ? .meaningLanguage : .learningLanguage
 
-        if let previousTranslation, !previousTranslation.isEmpty {
+        if !usesOnlineTranslation {
+            let previousInput = inputText
+            inputText = manualTranslation
+            manualTranslation = previousInput
+        } else if let previousTranslation, !previousTranslation.isEmpty {
             inputText = previousTranslation
         } else {
             translate(text: inputText)
         }
     }
 
+    func setOnlineTranslationEnabled(_ enabled: Bool) {
+        guard enabled != usesOnlineTranslation else { return }
+        if !enabled {
+            manualTranslation = translation ?? ""
+        }
+        usesOnlineTranslation = enabled
+        translate(text: inputText)
+    }
+
     @discardableResult
     func saveTranslation() -> Bool {
         guard canSave, let pair = normalizedVocabularyPair else { return false }
-        dataManager.addWord(
+        let didSave = dataManager.addWord(
             word: pair.term,
             translation: pair.meaning,
             language: pair.learningLanguageCode,
             context: context.isEmpty ? nil : context
         )
-        return true
+        if !didSave {
+            errorMessage = dataManager.storeError ?? "Could not save this word. Please try again."
+        }
+        return didSave
     }
     
     var learningLanguage: String { space?.learningLanguageCode ?? "" }
@@ -105,6 +125,7 @@ final class AddWordViewModel: ObservableObject {
                 guard let self else { return }
                 space = languageSpaceManager.spaces.first { $0.id == id }
                 inputSide = .learningLanguage
+                manualTranslation = ""
                 translate(text: inputText)
             }
             .store(in: &cancellables)
@@ -115,6 +136,11 @@ final class AddWordViewModel: ObservableObject {
         // Invalidate immediately, including while the next request is debouncing.
         translation = nil
         errorMessage = nil
+
+        guard usesOnlineTranslation else {
+            isTranslating = false
+            return
+        }
         
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
@@ -166,10 +192,11 @@ final class AddWordViewModel: ObservableObject {
     }
 
     private var normalizedVocabularyPair: NormalizedVocabularyPair? {
-        guard let translation else { return nil }
+        guard languagePairIsValid,
+              let value = usesOnlineTranslation ? translation : manualTranslation else { return nil }
         return NormalizedVocabularyPair.make(
             input: inputText,
-            translatedText: translation,
+            translatedText: value,
             learningLanguageCode: learningLanguage,
             meaningLanguageCode: meaningLanguage,
             inputSide: inputSide

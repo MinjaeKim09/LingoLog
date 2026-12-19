@@ -8,11 +8,12 @@ extension DailyStory {
         content: String,
         language: String,
         wordIDs: [UUID],
-        quizJSON: String
+        quizJSON: String,
+        date: Date = Date()
     ) -> DailyStory {
         let story = DailyStory(context: context)
         story.id = UUID()
-        story.date = Calendar.current.startOfDay(for: Date())
+        story.date = date
         story.title = title
         story.content = content
         story.language = language

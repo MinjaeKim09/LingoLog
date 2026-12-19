@@ -8,6 +8,7 @@ final class StoryRepository: ObservableObject {
     
     private let dataManager: DataManager
     private var cancellables = Set<AnyCancellable>()
+    var learningDataGeneration: UUID { dataManager.learningDataGeneration }
     
     init(dataManager: DataManager) {
         self.dataManager = dataManager
@@ -29,8 +30,10 @@ final class StoryRepository: ObservableObject {
     // MARK: - Fetch Methods
     
     func fetchTodayStory(language: String) -> DailyStory? {
-        let startOfDay = Calendar.current.startOfDay(for: Date())
-        let endOfDay = Calendar.current.date(byAdding: .day, value: 1, to: startOfDay) ?? Date()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let startOfDay = calendar.startOfDay(for: Date())
+        let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay)!
         
         let request: NSFetchRequest<DailyStory> = DailyStory.fetchRequest()
         request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
@@ -81,8 +84,9 @@ final class StoryRepository: ObservableObject {
         content: String,
         language: String,
         wordIDs: [UUID],
-        quizQuestions: [StoryQuizQuestion]
-    ) -> DailyStory {
+        quizQuestions: [StoryQuizQuestion],
+        quotaDate: String? = nil
+    ) -> DailyStory? {
         // Encode quiz questions to JSON
         let quizJSON: String
         do {
@@ -93,16 +97,20 @@ final class StoryRepository: ObservableObject {
             quizJSON = "[]"
         }
         
+        let quotaFormatter = ISO8601DateFormatter()
+        quotaFormatter.formatOptions = [.withFullDate]
+        let date = quotaDate.flatMap(quotaFormatter.date(from:)) ?? Date()
         let story = DailyStory.create(
             in: dataManager.viewContext,
             title: title,
             content: content,
             language: language,
             wordIDs: wordIDs,
-            quizJSON: quizJSON
+            quizJSON: quizJSON,
+            date: date
         )
         
-        dataManager.save()
+        guard dataManager.save() else { return nil }
         refresh()
         
         return story

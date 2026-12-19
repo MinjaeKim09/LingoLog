@@ -1,7 +1,7 @@
 import FirebaseAppCheck
 import Foundation
 
-enum GeminiServiceError: LocalizedError {
+enum StoryGenerationServiceError: LocalizedError {
     case missingProxyURL
     case missingSubscriptionProof
     case invalidResponse
@@ -55,9 +55,13 @@ struct StoryResponse: Codable {
     let story: String
     let questions: [StoryQuizQuestion]
     var words: [StoryGenerationWord]? = nil
+    var storyId: String? = nil
+    var quotaDate: String? = nil
+    var resetsAt: String? = nil
 }
 
 private struct StoryGenerationRequest: Encodable {
+    let storyConsentVersion: String
     let subscriptionJWS: String
     let languageCode: String
     let languageName: String
@@ -78,15 +82,15 @@ private struct StoryServiceErrorResponse: Decodable {
     let error: String?
 }
 
-class GeminiService {
-    static let shared = GeminiService()
+class StoryGenerationService {
+    static let shared = StoryGenerationService()
     
     private let proxyURL: URL?
     
     private init() {
         self.proxyURL = AppConfig.dailyStoriesFunctionURL
         if proxyURL == nil {
-            AppLogger.gemini.error("DailyStoriesFunctionURL is missing or invalid.")
+            AppLogger.story.error("DailyStoriesFunctionURL is missing or invalid.")
         }
     }
     
@@ -102,11 +106,11 @@ class GeminiService {
     ) async throws -> StoryResponse {
         try CloudConsent.require(CloudConsent.storiesKey)
         guard let proxyURL else {
-            throw GeminiServiceError.missingProxyURL
+            throw StoryGenerationServiceError.missingProxyURL
         }
         
         guard let subscriptionJWS, !subscriptionJWS.isEmpty else {
-            throw GeminiServiceError.missingSubscriptionProof
+            throw StoryGenerationServiceError.missingSubscriptionProof
         }
         
         let requestWords = words.compactMap { word -> StoryGenerationWord? in
@@ -115,6 +119,7 @@ class GeminiService {
         }
         
         let payload = StoryGenerationRequest(
+            storyConsentVersion: CloudConsent.storyConsentVersion,
             subscriptionJWS: subscriptionJWS,
             languageCode: language,
             languageName: languageName,
@@ -133,24 +138,24 @@ class GeminiService {
         let (data, response) = try await URLSession.shared.data(for: request)
         
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw GeminiServiceError.invalidResponse
+            throw StoryGenerationServiceError.invalidResponse
         }
         
         guard (200...299).contains(httpResponse.statusCode) else {
             if let errorResponse = try? JSONDecoder().decode(StoryServiceErrorResponse.self, from: data),
                let message = errorResponse.error,
                !message.isEmpty {
-                throw GeminiServiceError.apiError(message)
+                throw StoryGenerationServiceError.apiError(message)
             }
             
-            throw GeminiServiceError.apiError("Story generation failed. Please try again later.")
+            throw StoryGenerationServiceError.apiError("Story generation failed. Please try again later.")
         }
         
         do {
             return try JSONDecoder().decode(StoryResponse.self, from: data)
         } catch {
-            AppLogger.gemini.error("Failed to decode story response: \(error.localizedDescription, privacy: .public)")
-            throw GeminiServiceError.decodingError(error.localizedDescription)
+            AppLogger.story.error("Failed to decode story response: \(error.localizedDescription, privacy: .public)")
+            throw StoryGenerationServiceError.decodingError(error.localizedDescription)
         }
     }
 }

@@ -34,14 +34,13 @@ class NotificationManager {
         }
     }
     
-    func scheduleDailyDueWordsNotification(dueCount: Int, hour: Int = 9, minute: Int = 0) {
+    func scheduleDailyDueWordsNotification(hasReviewableWords: Bool, hour: Int = 9, minute: Int = 0) {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["dueWordsNotification"])
-        guard dueCount > 0 else { return }
+        guard hasReviewableWords else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Words Due for Review"
-        content.body = "You have \(dueCount) word\(dueCount == 1 ? "" : "s") to review today!"
+        content.title = "Time to practice"
+        content.body = "Open LingoLog for your next vocabulary review."
         content.sound = .default
-        content.badge = NSNumber(value: dueCount)
         var dateComponents = DateComponents()
         dateComponents.hour = hour
         dateComponents.minute = minute
@@ -68,6 +67,7 @@ class NotificationManager {
     
     func updateNotificationsAndBadge(
         dueCount: Int,
+        hasReviewableWords: Bool,
         hour: Int,
         minute: Int,
         notificationsEnabled: Bool
@@ -75,7 +75,7 @@ class NotificationManager {
         if notificationsEnabled {
             updateAppBadge(dueCount: dueCount)
             scheduleDailyDueWordsNotification(
-                dueCount: dueCount,
+                hasReviewableWords: hasReviewableWords,
                 hour: hour,
                 minute: minute
             )
@@ -90,4 +90,4 @@ class NotificationManager {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
     }
-} 
+}

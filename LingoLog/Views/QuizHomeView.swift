@@ -3,6 +3,7 @@ import SwiftUI
 struct QuizHomeView: View {
     @ObservedObject var viewModel: QuizHomeViewModel
     let onStartQuiz: () -> Void
+    let onStartRefresh: () -> Void
     @State private var timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var isReady: Bool { !viewModel.wordsDue.isEmpty }
@@ -83,6 +84,10 @@ struct QuizHomeView: View {
             }
             .lightButtonStyle()
             .disabled(!isReady)
+
+            Button("Refresh mastered words", action: onStartRefresh)
+                .buttonStyle(.bordered)
+                .tint(.white)
 
             if isReady {
                 Label("Corrected a miss? Swipe left to keep moving.", systemImage: "hand.draw.fill")

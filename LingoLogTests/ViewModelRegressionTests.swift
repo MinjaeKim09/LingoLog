@@ -145,6 +145,25 @@ struct ViewModelRegressionTests {
         #expect(add.errorMessage == nil)
     }
 
+    @Test func manualEntrySavesEitherInputDirectionWithoutOnlineTranslation() async throws {
+        let fixture = try VocabularyFixture()
+        let translator = ControlledTranslator()
+        let add = AddWordViewModel(
+            dataManager: fixture.data, translationService: translator,
+            languageSpaceManager: fixture.spaces, translationDelay: .zero,
+            usesOnlineTranslation: false
+        )
+        add.inputText = "도서관"
+        #expect(!add.canSave)
+        add.manualTranslation = "library"
+        add.switchInputLanguage()
+        #expect(add.inputText == "library")
+        #expect(add.manualTranslation == "도서관")
+        #expect(add.saveTranslation())
+        #expect(fixture.data.fetchWords().contains { $0.word == "도서관" && $0.translation == "library" })
+        #expect(await translator.requestCount == 0)
+    }
+
     @Test func cancelledFailureCannotClearTheNewRequestsLoadingState() async throws {
         let fixture = try VocabularyFixture()
         let translator = ControlledTranslator()

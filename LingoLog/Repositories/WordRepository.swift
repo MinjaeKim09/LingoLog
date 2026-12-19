@@ -67,6 +67,18 @@ final class WordRepository: ObservableObject {
             return nextReviewDate <= referenceDate
         }.sorted { ($0.nextReviewDate ?? .distantPast) < ($1.nextReviewDate ?? .distantPast) }
     }
+
+    func refreshWords(for language: String? = nil, referenceDate: Date = Date(), limit: Int = 10) -> [WordEntry] {
+        words.filter { word in
+            guard language == nil || word.language == language, word.isMastered else { return false }
+            guard let lastReviewed = word.lastReviewed else { return true }
+            let eligibleDate = Calendar.current.date(byAdding: .day, value: 30, to: lastReviewed) ?? .distantFuture
+            return eligibleDate <= referenceDate
+        }
+        .sorted { ($0.lastReviewed ?? .distantPast) < ($1.lastReviewed ?? .distantPast) }
+        .prefix(limit)
+        .map { $0 }
+    }
     
     func availableLanguages() -> [String] {
         let languages = displayModels.map { $0.language }

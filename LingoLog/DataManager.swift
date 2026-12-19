@@ -5,12 +5,16 @@ import Foundation
 final class DataManager: ObservableObject {
     static let shared = DataManager()
     
-    @Published var notificationHour: Int {
+    @Published var notificationHour: Int = 9 {
         didSet { saveNotificationTime() }
     }
-    @Published var notificationMinute: Int {
+    @Published var notificationMinute: Int = 0 {
         didSet { saveNotificationTime() }
     }
+    @Published private(set) var storeError: String?
+    @Published private(set) var isStoreReady = false
+    /// Invalidates asynchronous work that was started against older learning data.
+    @Published private(set) var learningDataGeneration = UUID()
     
     private let notificationHourKey = "notificationHour"
     private let notificationMinuteKey = "notificationMinute"
@@ -33,6 +37,9 @@ final class DataManager: ObservableObject {
         container.loadPersistentStores { description, error in
             if let error = error {
                 AppLogger.data.error("Core Data failed to load: \(error.localizedDescription, privacy: .public)")
+                self.storeError = error.localizedDescription
+            } else {
+                self.isStoreReady = true
             }
         }
         
@@ -56,29 +63,47 @@ final class DataManager: ObservableObject {
         UserDefaults.standard.set(notificationMinute, forKey: notificationMinuteKey)
     }
     
-    func save() {
+    @discardableResult
+    func save() -> Bool {
+        guard isStoreReady else {
+            storeError = "Your learning data is unavailable. Please restart the app and try again."
+            return false
+        }
         if viewContext.hasChanges {
             do {
                 try viewContext.save()
                 self.objectWillChange.send()
+                return true
             } catch {
                 AppLogger.data.error("Error saving context: \(error.localizedDescription, privacy: .public)")
+                viewContext.rollback()
+                storeError = "Could not save your changes. Please try again."
+                return false
             }
         }
+        return true
     }
     
-    func addWord(word: String, translation: String, language: String, context: String? = nil) {
+    @discardableResult
+    func addWord(word: String, translation: String, language: String, context: String? = nil) -> Bool {
         _ = WordEntry.create(in: viewContext, 
                                       word: word, 
                                       translation: translation, 
                                       language: language, 
                                       contextString: context)
-        save()
+        return save()
     }
     
-    func deleteWord(_ word: WordEntry) {
+    @discardableResult
+    func deleteWord(_ word: WordEntry) -> Bool {
         viewContext.delete(word)
-        save()
+        return save()
+    }
+
+    @discardableResult
+    func deleteWords(_ words: [WordEntry]) -> Bool {
+        words.forEach(viewContext.delete)
+        return save()
     }
 
     /// Relabels a user-selected vocabulary bucket. This is intentionally explicit because
@@ -96,8 +121,7 @@ final class DataManager: ObservableObject {
         do {
             let words = try viewContext.fetch(request)
             words.forEach { $0.language = learningLanguage }
-            save()
-            return words.count
+            return save() ? words.count : 0
         } catch {
             AppLogger.data.error("Unable to relabel vocabulary: \(error.localizedDescription, privacy: .public)")
             return 0
@@ -106,16 +130,22 @@ final class DataManager: ObservableObject {
 
     /// Deletes every locally stored word and generated story. This is intentionally explicit so
     /// the Settings action can truthfully promise to reset all learning data.
-    func deleteAllLearningData() {
+    @discardableResult
+    func deleteAllLearningData() -> Bool {
         for entityName in ["WordEntry", "DailyStory"] {
             let request = NSFetchRequest<NSManagedObject>(entityName: entityName)
             do {
                 try viewContext.fetch(request).forEach(viewContext.delete)
             } catch {
                 AppLogger.data.error("Unable to reset \(entityName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                viewContext.rollback()
+                storeError = "Could not reset your learning data. Please try again."
+                return false
             }
         }
-        save()
+        guard save() else { return false }
+        learningDataGeneration = UUID()
+        return true
     }
     
     func fetchWords(for language: String? = nil) -> [WordEntry] {

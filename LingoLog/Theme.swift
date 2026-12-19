@@ -12,7 +12,7 @@ struct Theme {
         static let textPrimary = Color(uiColor: .label)
         static let textSecondary = Color(uiColor: .secondaryLabel)
         static let textTertiary = Color(uiColor: .tertiaryLabel)
-        static let accent = adaptive(light: "10A57A", dark: "39D3A5")
+        static let accent = adaptive(light: "08775B", dark: "39D3A5")
         static let accentDepth = adaptive(light: "08775B", dark: "208F70")
         static let accentField = adaptive(light: "08775B", dark: "0A624E")
         static let accentSurface = adaptive(light: "DDF6ED", dark: "153A30")
