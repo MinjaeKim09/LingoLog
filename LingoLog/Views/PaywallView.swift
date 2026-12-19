@@ -18,6 +18,8 @@ struct PaywallView: View {
                                 .font(.title2)
                                 .foregroundStyle(Theme.Colors.textSecondary.opacity(0.6))
                         }
+                        .accessibilityLabel("Close subscription options")
+                        .frame(minWidth: 44, minHeight: 44)
                     }
                     .padding(.top, 8)
                     

@@ -8,10 +8,11 @@ struct AddWordView: View {
     let languageSpaceManager: LanguageSpaceManager
     @StateObject private var viewModel: AddWordViewModel
     @State private var showingContext = false
+    @State private var showingTranslationConsent = false
     @AppStorage(CloudConsent.translationKey) private var allowsTranslation = false
     @FocusState private var focusedField: Field?
 
-    private enum Field { case word, context }
+    private enum Field { case word, translation, context }
 
     init(
         dataManager: DataManager,
@@ -25,7 +26,8 @@ struct AddWordView: View {
             wrappedValue: AddWordViewModel(
                 dataManager: dataManager,
                 translationService: translationService,
-                languageSpaceManager: languageSpaceManager
+                languageSpaceManager: languageSpaceManager,
+                usesOnlineTranslation: UserDefaults.standard.bool(forKey: CloudConsent.translationKey)
             )
         )
     }
@@ -39,27 +41,12 @@ struct AddWordView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         PageHeader(
                             "Save a word",
-                            subtitle: "Type in either language. We’ll work out the other side."
+                            subtitle: viewModel.usesOnlineTranslation
+                                ? "Type in either language to translate."
+                                : "Enter your word and its translation."
                         )
 
-                        if allowsTranslation {
-                            inputCard
-                        } else {
-                            VStack(alignment: .leading, spacing: 14) {
-                                Text("Translate with Google").font(.headline)
-                                Text("As you type, your text and selected languages are sent through LingoLog’s Firebase service to Google Cloud Translation. Memory cues stay on your device. You can turn this off in More.")
-                                    .font(.subheadline)
-                                Button("Allow online translation") {
-                                    allowsTranslation = true
-                                    focusedField = .word
-                                }
-                                .primaryButtonStyle()
-                                Button("Not now") { dismiss() }
-                                    .buttonStyle(.bordered)
-                            }
-                            .padding(18)
-                            .glassCard()
-                        }
+                        inputCard
 
                         if viewModel.isTranslating && viewModel.translation == nil {
                             translatingCard
@@ -108,7 +95,20 @@ struct AddWordView: View {
                 .padding(.vertical, 12)
                 .background(.ultraThinMaterial)
             }
-            .onAppear { if allowsTranslation { focusedField = .word } }
+            .onAppear { focusedField = .word }
+            .onChange(of: allowsTranslation) { _, allowed in
+                if !allowed { viewModel.setOnlineTranslationEnabled(false) }
+            }
+            .alert("Translate with Google?", isPresented: $showingTranslationConsent) {
+                Button("Allow online translation") {
+                    allowsTranslation = true
+                    viewModel.setOnlineTranslationEnabled(true)
+                    focusedField = .word
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("As you type, LingoLog sends your text and selected languages through Firebase to Google Cloud Translation. Memory cues stay on your device. You can turn this off in More.")
+            }
         }
     }
 
@@ -138,18 +138,25 @@ struct AddWordView: View {
                 }
             }
 
-            TextField("Type or paste in \(viewModel.inputLanguageName)", text: $viewModel.inputText, axis: .vertical)
-                .focused($focusedField, equals: .word)
-                .font(.title3.weight(.medium))
-                .textInputAutocapitalization(.never)
-                .disableAutocorrection(true)
-                .lineLimit(2...5)
-                .padding(16)
-                .background(Theme.Colors.inputBackground, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .stroke(focusedField == .word ? Theme.Colors.accent : Theme.Colors.divider.opacity(0.5), lineWidth: focusedField == .word ? 1.5 : 0.5)
+            vocabularyField("Type or paste in \(viewModel.inputLanguageName)", text: $viewModel.inputText, field: .word)
+
+            if !viewModel.usesOnlineTranslation {
+                vocabularyField("Translation in \(viewModel.outputLanguageName)", text: $viewModel.manualTranslation, field: .translation)
+            }
+
+            Button(viewModel.usesOnlineTranslation ? "Enter translation myself" : "Translate with Google") {
+                if viewModel.usesOnlineTranslation {
+                    viewModel.setOnlineTranslationEnabled(false)
+                    focusedField = .translation
+                } else if allowsTranslation {
+                    viewModel.setOnlineTranslationEnabled(true)
+                    focusedField = .word
+                } else {
+                    showingTranslationConsent = true
                 }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
 
             if let space = viewModel.space {
                 Label(space.subtitle, systemImage: "arrow.triangle.branch")
@@ -159,6 +166,24 @@ struct AddWordView: View {
         }
         .padding(18)
         .glassCard()
+    }
+
+    private func vocabularyField(_ prompt: String, text: Binding<String>, field: Field) -> some View {
+        let outline = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        return TextField(prompt, text: text, axis: .vertical)
+            .focused($focusedField, equals: field)
+            .font(.title3.weight(.medium))
+            .textInputAutocapitalization(.never)
+            .disableAutocorrection(true)
+            .lineLimit(2...5)
+            .padding(16)
+            .background(Theme.Colors.inputBackground, in: outline)
+            .overlay {
+                outline.stroke(
+                    focusedField == field ? Theme.Colors.accent : Theme.Colors.divider.opacity(0.5),
+                    lineWidth: focusedField == field ? 1.5 : 0.5
+                )
+            }
     }
 
     private var translatingCard: some View {

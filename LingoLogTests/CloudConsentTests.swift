@@ -20,10 +20,16 @@ struct CloudConsentTests {
     @Test func storiesRejectBeforeAttestationOrSubscriptionChecks() async {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: CloudConsent.storiesKey)
-        defer { defaults.set(previous, forKey: CloudConsent.storiesKey) }
+        let legacyKey = "geminiStoriesConsent.v1"
+        let legacyConsent = defaults.object(forKey: legacyKey)
+        defer {
+            defaults.set(previous, forKey: CloudConsent.storiesKey)
+            defaults.set(legacyConsent, forKey: legacyKey)
+        }
         defaults.set(false, forKey: CloudConsent.storiesKey)
+        defaults.set(true, forKey: legacyKey)
         do {
-            _ = try await GeminiService.shared.generateStory(words: [], language: "ko", languageName: "Korean", subscriptionJWS: nil)
+            _ = try await StoryGenerationService.shared.generateStory(words: [], language: "ko", languageName: "Korean", subscriptionJWS: nil)
             Issue.record("Story generation proceeded without consent")
         } catch {
             #expect(error is CloudConsent.ConsentRequired)

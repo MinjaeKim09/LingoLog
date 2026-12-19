@@ -32,7 +32,7 @@ final class StoryViewModel: ObservableObject {
     
     private let wordRepository: WordRepository
     private let storyRepository: StoryRepository
-    private let geminiService: GeminiService
+    private let storyGenerationService: StoryGenerationService
     private let translationService: TranslationService
     private let storeManager: StoreManager
     private let languageSpaceManager: LanguageSpaceManager
@@ -76,8 +76,8 @@ final class StoryViewModel: ObservableObject {
         currentStory?.quizQuestions.count ?? 0
     }
     
-    var isGeminiConfigured: Bool {
-        geminiService.isConfigured
+    var isStoryGenerationConfigured: Bool {
+        storyGenerationService.isConfigured
     }
     
     // MARK: - Initialization
@@ -85,16 +85,16 @@ final class StoryViewModel: ObservableObject {
     init(
         wordRepository: WordRepository,
         storyRepository: StoryRepository,
-        geminiService: GeminiService = .shared,
-        translationService: TranslationService = .shared,
-        storeManager: StoreManager = .shared,
+        storyGenerationService: StoryGenerationService? = nil,
+        translationService: TranslationService? = nil,
+        storeManager: StoreManager? = nil,
         languageSpaceManager: LanguageSpaceManager
     ) {
         self.wordRepository = wordRepository
         self.storyRepository = storyRepository
-        self.geminiService = geminiService
-        self.translationService = translationService
-        self.storeManager = storeManager
+        self.storyGenerationService = storyGenerationService ?? .shared
+        self.translationService = translationService ?? .shared
+        self.storeManager = storeManager ?? .shared
         self.languageSpaceManager = languageSpaceManager
         selectedLanguage = languageSpaceManager.activeSpace?.learningLanguageCode ?? ""
 
@@ -194,9 +194,14 @@ final class StoryViewModel: ObservableObject {
         isLoading = true
         error = nil
         let generationLanguage = selectedLanguage
+        let generationToken = storyRepository.learningDataGeneration
         defer { isLoading = false }
         
         do {
+            await storeManager.verifyEntitlements()
+            guard storeManager.isStoryUnlocked else {
+                throw StoryGenerationServiceError.missingSubscriptionProof
+            }
             // Select 5-8 random words for the story
             let wordCount = min(max(5, words.count), 8)
             let selectedWords = Array(words.shuffled().prefix(wordCount))
@@ -204,13 +209,14 @@ final class StoryViewModel: ObservableObject {
             // Get language name for the prompt
             let languageName = languageName(for: generationLanguage)
             
-            // Generate story using Gemini
-            let response = try await geminiService.generateStory(
+            // Generate a story using the selected vocabulary
+            let response = try await storyGenerationService.generateStory(
                 words: selectedWords,
                 language: generationLanguage,
                 languageName: languageName,
                 subscriptionJWS: storeManager.storySubscriptionJWS
             )
+            guard storyRepository.learningDataGeneration == generationToken else { return }
             
             // Save the story
             let storyWords: [WordEntry]
@@ -222,13 +228,16 @@ final class StoryViewModel: ObservableObject {
                 storyWords = selectedWords
             }
             let wordIDs = storyWords.compactMap { $0.id }
-            let story = storyRepository.saveStory(
+            guard let story = storyRepository.saveStory(
                 title: response.title,
                 content: response.story,
                 language: generationLanguage,
                 wordIDs: wordIDs,
-                quizQuestions: response.questions
-            )
+                quizQuestions: response.questions,
+                quotaDate: response.quotaDate
+            ) else {
+                throw NSError(domain: "LingoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not save your story. Please try again."])
+            }
             
             guard selectedLanguage == generationLanguage else { return }
             currentStory = story

@@ -9,6 +9,7 @@ module.exports = [
       sourceType: "commonjs",
       globals: {
         Buffer: "readonly",
+        AbortSignal: "readonly",
         console: "readonly",
         fetch: "readonly",
         module: "readonly",

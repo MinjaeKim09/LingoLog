@@ -15,14 +15,14 @@ struct StoryHomeView: View {
                         subtitle: "Your \(viewModel.activeLanguageName) words, woven into something worth reading."
                     )
 
-                    if !viewModel.isGeminiConfigured {
+                    if !viewModel.isStoryGenerationConfigured && viewModel.storyHistory.isEmpty {
                         messageCard(
                             icon: "exclamationmark.icloud.fill",
                             color: Theme.Colors.warning,
                             title: "Story service unavailable",
                             message: "The story service needs to be configured before a reading can be created."
                         )
-                    } else if !viewModel.hasWords {
+                    } else if !viewModel.hasWords && viewModel.storyHistory.isEmpty {
                         messageCard(
                             icon: "character.book.closed.fill",
                             color: Theme.Colors.secondaryAccent,
@@ -30,7 +30,7 @@ struct StoryHomeView: View {
                             message: "Save a few \(viewModel.activeLanguageName) words, then return to see them in context."
                         )
                     } else {
-                        todaySection
+                        if viewModel.isStoryGenerationConfigured && viewModel.hasWords { todaySection }
                         if !viewModel.storyHistory.isEmpty { recentStoriesSection }
                     }
                 }
@@ -146,8 +146,8 @@ struct StoryHomeView: View {
 
             if !allowsStories {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Stories with Google Gemini").font(.headline)
-                    Text("To create a story, selected words, their meanings, and the learning language are sent through Firebase to Google Gemini. LingoLog stores the result and vocabulary on its server with your purchase identifier to enforce the daily limit and recover retries. AI can make mistakes. You can turn sharing off in More.")
+                    Text("Stories with Groq").font(.headline)
+                    Text("To create a story, selected words, their meanings, and the learning language are sent through Firebase to Groq. LingoLog stores the result and vocabulary with your purchase identifier for the daily limit and retries. Keep personal details out of vocabulary. You can turn sharing off in More.")
                         .font(.subheadline)
                     Button("Allow AI story sharing") { allowsStories = true }
                         .lightButtonStyle()

@@ -1,5 +1,6 @@
 "use strict";
 
+const { createHash } = require("node:crypto");
 const { getAppCheck } = require("firebase-admin/app-check");
 
 function clientError(message, statusCode = 400) {
@@ -8,18 +9,20 @@ function clientError(message, statusCode = 400) {
   return error;
 }
 
-async function verifyAppAttestation(req, expectedAppId) {
+async function verifyAppAttestation(req, expectedAppId, verifyToken = (token) => getAppCheck().verifyToken(token)) {
   const token = typeof req.get === "function" ? req.get("X-Firebase-AppCheck") : undefined;
   if (!token || !token.trim()) {
     throw clientError("A valid app attestation is required.", 401);
   }
 
   try {
-    const decodedToken = await getAppCheck().verifyToken(token);
+    const decodedToken = await verifyToken(token);
     if (decodedToken.appId !== expectedAppId) {
       throw clientError("A valid app attestation is required.", 401);
     }
-    return decodedToken.appId;
+    // Express may derive req.ip from untrusted forwarding headers. Use only
+    // signed token data and omit the signature, which can have alternate encodings.
+    return createHash("sha256").update(token.slice(0, token.lastIndexOf("."))).digest("hex");
   } catch (error) {
     if (error.statusCode) {
       throw error;
@@ -28,10 +31,4 @@ async function verifyAppAttestation(req, expectedAppId) {
   }
 }
 
-function requestClientKey(req) {
-  const forwarded = typeof req.get === "function" ? req.get("X-Forwarded-For") : "";
-  const candidate = (forwarded || req.ip || "unknown").split(",")[0].trim();
-  return candidate.slice(0, 128) || "unknown";
-}
-
-module.exports = { clientError, requestClientKey, verifyAppAttestation };
+module.exports = { verifyAppAttestation };

@@ -21,15 +21,15 @@ struct SettingsView: View {
         wordRepository: WordRepository,
         dataManager: DataManager,
         userManager: UserManager,
-        storeManager: StoreManager = .shared,
-        translationService: TranslationService = .shared,
+        storeManager: StoreManager? = nil,
+        translationService: TranslationService? = nil,
         languageSpaceManager: LanguageSpaceManager
     ) {
         self.wordRepository = wordRepository
         self.dataManager = dataManager
         self.userManager = userManager
-        self.storeManager = storeManager
-        self.translationService = translationService
+        self.storeManager = storeManager ?? .shared
+        self.translationService = translationService ?? .shared
         self.languageSpaceManager = languageSpaceManager
         _viewModel = StateObject(wrappedValue: SettingsViewModel(
             wordRepository: wordRepository,
@@ -166,8 +166,8 @@ struct SettingsView: View {
                         Toggle("Google translation", isOn: $allowsTranslation)
                         Text("Sends text you type and selected languages through Firebase to Google Cloud Translation.")
                             .font(.caption)
-                        Toggle("Gemini AI stories", isOn: $allowsStories)
-                        Text("Sends selected words, meanings, and language through Firebase to Google Gemini. Story results and vocabulary are stored on the server with your purchase identifier for daily limits and retries. AI can make mistakes.")
+                        Toggle("AI stories with Groq", isOn: $allowsStories)
+                        Text("Sends selected words, meanings, and language through Firebase to Groq. Story results and vocabulary are stored on the server with your purchase identifier for daily limits and retries. AI can make mistakes.")
                             .font(.caption)
                         Text("Turning sharing off stops future requests. It does not delete information already sent.")
                             .font(.caption)
@@ -366,14 +366,16 @@ struct SettingsView: View {
     // MARK: - Helpers
     
     private func resetAllData() {
-        dataManager.deleteAllLearningData()
+        guard dataManager.deleteAllLearningData() else { return }
         languageSpaceManager.resetSpaces()
         StudyHistoryManager.shared.reset()
         userManager.resetProfile()
         allowsTranslation = false
         allowsStories = false
+        notificationsEnabled = false
         NotificationManager.shared.updateNotificationsAndBadge(
             dueCount: 0,
+            hasReviewableWords: false,
             hour: dataManager.notificationHour,
             minute: dataManager.notificationMinute,
             notificationsEnabled: false
@@ -404,6 +406,7 @@ struct SettingsView: View {
     private func updateNotificationsAndBadge() {
         NotificationManager.shared.updateNotificationsAndBadge(
             dueCount: viewModel.wordsDueForReview,
+            hasReviewableWords: viewModel.totalWords > viewModel.masteredWords,
             hour: dataManager.notificationHour,
             minute: dataManager.notificationMinute,
             notificationsEnabled: notificationsEnabled
@@ -575,23 +578,11 @@ struct StatisticsRow: View {
 struct ExportDataView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var dataManager: DataManager
+    @State private var exportURL: URL?
+    @State private var exportError: String?
     
     private var exportData: String {
-        let words = dataManager.fetchWords()
-        var csv = "Word,Translation,Language,Context,Date Added,Mastery Level,Review Count,Is Mastered\n"
-        
-        for word in words {
-            let context = word.context?.replacingOccurrences(of: ",", with: ";") ?? ""
-            let dateString: String
-            if let date = word.dateAdded {
-                dateString = date.formatted(date: .abbreviated, time: .omitted)
-            } else {
-                dateString = ""
-            }
-            csv += "\(word.word ?? ""),\(word.translation ?? ""),\(word.language ?? ""),\(context),\(dateString),\(word.masteryLevel),\(word.reviewCount),\(word.isMastered)\n"
-        }
-        
-        return csv
+        CSVExporter.vocabularyExport(dataManager.fetchWords())
     }
     
     var body: some View {
@@ -605,7 +596,7 @@ struct ExportDataView: View {
                         Theme.Typography.title("Export Your Data")
                             .foregroundStyle(Theme.Colors.textPrimary)
                         
-                        Theme.Typography.body("Your vocabulary data will be exported as a CSV file that you can open in Excel, Google Sheets, or any spreadsheet application.")
+                        Theme.Typography.body("Your vocabulary will be exported as a CSV. It is a reference export, not a restorable backup.")
                             .foregroundColor(Theme.Colors.textSecondary)
                             .multilineTextAlignment(.center)
                     }
@@ -628,20 +619,23 @@ struct ExportDataView: View {
                     .glassCard()
                     .padding(.horizontal)
                     
-                    ShareLink(
-                        item: exportData,
-                        preview: SharePreview(
-                            "LingoLog Vocabulary Export",
-                            image: "doc.text"
-                        )
-                    ) {
-                        HStack {
-                            Image(systemName: "square.and.arrow.up")
-                            Text("Share / Save File")
+                    if let exportURL {
+                        ShareLink(
+                            item: exportURL,
+                            preview: SharePreview("LingoLog Vocabulary Export", image: "doc.text")
+                        ) {
+                            HStack {
+                                Image(systemName: "square.and.arrow.up")
+                                Text("Share / Save File")
+                            }
                         }
+                        .primaryButtonStyle()
+                        .padding(.horizontal)
+                    } else if let exportError {
+                        Text(exportError).font(.caption).foregroundStyle(Theme.Colors.error)
+                    } else {
+                        ProgressView("Preparing export…")
                     }
-                    .primaryButtonStyle()
-                    .padding(.horizontal)
                     
                     Spacer()
                 }
@@ -658,6 +652,17 @@ struct ExportDataView: View {
                 }
             }
             .navigationViewStyle(.stack)
+        }
+        .onAppear(perform: prepareExport)
+    }
+
+    private func prepareExport() {
+        do {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("LingoLog Vocabulary.csv")
+            try Data(exportData.utf8).write(to: url, options: .atomic)
+            exportURL = url
+        } catch {
+            exportError = "Could not prepare your export. Please try again."
         }
     }
 }

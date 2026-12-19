@@ -10,6 +10,8 @@ const RESERVATION_TTL_MS = 2 * 60 * 1000;
 async function getDailyStory({ db, originalTransactionId, payload, generateStory, serverTimestamp, now = Date.now }) {
   const reservedAt = now();
   const date = new Date(reservedAt).toISOString().slice(0, 10);
+  const resetsAt = new Date(`${date}T00:00:00.000Z`);
+  resetsAt.setUTCDate(resetsAt.getUTCDate() + 1);
   const ref = db.collection("dailyStoryQuota").doc(`${originalTransactionId}_${date}`);
   const reservationID = randomUUID();
 
@@ -20,7 +22,7 @@ async function getDailyStory({ db, originalTransactionId, payload, generateStory
       if (current.languageCode !== payload.languageCode) {
         throw clientError("Today's story was generated in another language. Switch to that language to read it.", 409);
       }
-      return current.story;
+      return { ...current.story, quotaDate: date, resetsAt: resetsAt.toISOString() };
     }
     const previousReservationTime = current && (current.reservedAt ?? current.createdAt?.toMillis());
     if (current && (previousReservationTime == null || reservedAt - previousReservationTime < RESERVATION_TTL_MS)) {
@@ -37,7 +39,7 @@ async function getDailyStory({ db, originalTransactionId, payload, generateStory
   try {
     // Include the original vocabulary so a retry with newly shuffled words does
     // not associate the saved story with words that weren't used to generate it.
-    const story = { ...await generateStory(payload), words: payload.words };
+    const story = { ...await generateStory(payload), words: payload.words, storyId: reservationID, quotaDate: date, resetsAt: resetsAt.toISOString() };
     await db.runTransaction(async (transaction) => {
       const current = (await transaction.get(ref)).data();
       if (!current || current.reservationID !== reservationID || current.status !== "pending") {

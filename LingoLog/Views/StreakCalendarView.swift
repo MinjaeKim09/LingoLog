@@ -12,7 +12,11 @@ struct StreakCalendarView: View {
         historyManager.getRecentHistory(days: daysToDisplay)
     }
     
-    private let weekDays = ["S", "M", "T", "W", "T", "F", "S"]
+    private var weekDays: [String] { Calendar.current.veryShortWeekdaySymbols }
+    private var leadingEmptyDays: Int {
+        guard let first = dates.first else { return 0 }
+        return Calendar.current.component(.weekday, from: first) - 1
+    }
     
     var body: some View {
         VStack(spacing: 12) {
@@ -24,6 +28,7 @@ struct StreakCalendarView: View {
                         .foregroundStyle(Theme.Colors.textSecondary)
                 }
                 
+                ForEach(0..<leadingEmptyDays, id: \.self) { _ in Color.clear.frame(width: 30, height: 30).accessibilityHidden(true) }
                 ForEach(dates, id: \.self) { date in
                     let hasStudied = historyManager.hasStudied(on: date)
                     let isToday = Calendar.current.isDateInToday(date)
@@ -43,6 +48,8 @@ struct StreakCalendarView: View {
                                 .frame(width: 30, height: 30)
                         }
                     }
+                    .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
+                    .accessibilityValue(hasStudied ? "Studied" : "Not studied")
                 }
             }
         }

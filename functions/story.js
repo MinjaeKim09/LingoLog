@@ -4,6 +4,7 @@ const LANGUAGE_CODE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const MAX_WORD_LENGTH = 120;
 const MAX_TRANSLATION_LENGTH = 500;
 const MAX_STORY_LENGTH = 12_000;
+const STORY_CONSENT_VERSION = "groq-v1";
 
 function clientError(message, statusCode = 400) {
   const error = new Error(message);
@@ -22,6 +23,9 @@ function stringValue(value) {
 }
 
 function validateStoryRequest(body) {
+  if (body?.storyConsentVersion !== STORY_CONSENT_VERSION) {
+    throw clientError("Update LingoLog and allow the new story provider to generate Daily Stories.", 409);
+  }
   const subscriptionJWS = stringValue(body && body.subscriptionJWS);
   const languageCode = stringValue(body && body.languageCode);
   const languageName = stringValue(body && body.languageName);

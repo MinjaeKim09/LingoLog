@@ -3,7 +3,8 @@ import Foundation
 /// Version the keys when the disclosed data use changes.
 enum CloudConsent {
     static let translationKey = "cloudTranslationConsent.v1"
-    static let storiesKey = "geminiStoriesConsent.v1"
+    static let storyConsentVersion = "groq-v1"
+    static let storiesKey = "storyConsent.\(storyConsentVersion)"
 
     static func require(_ key: String) throws {
         guard UserDefaults.standard.bool(forKey: key) else {

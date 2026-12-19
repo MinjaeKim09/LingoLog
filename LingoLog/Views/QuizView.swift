@@ -37,6 +37,7 @@ struct QuizView: View {
                 QuizSessionView(
                     viewModel: sessionViewModel,
                     onDismiss: {
+                        sessionViewModel.endSession()
                         withAnimation(Theme.Motion.standard) {
                             showingSession = false
                         }
@@ -49,6 +50,12 @@ struct QuizView: View {
                     onStartQuiz: {
                         withAnimation(Theme.Motion.standard) {
                             sessionViewModel.loadWordsForQuiz()
+                            showingSession = true
+                        }
+                    },
+                    onStartRefresh: {
+                        withAnimation(Theme.Motion.standard) {
+                            sessionViewModel.loadWordsForQuiz(mode: .masteredRefresh)
                             showingSession = true
                         }
                     }

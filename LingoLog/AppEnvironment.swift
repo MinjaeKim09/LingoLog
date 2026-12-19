@@ -9,24 +9,24 @@ final class AppEnvironment {
     let storyRepository: StoryRepository
     let userManager: UserManager
     let translationService: TranslationService
-    let storyService: GeminiService
+    let storyService: StoryGenerationService
     let storeManager: StoreManager
     let languageSpaceManager: LanguageSpaceManager
 
     init(
-        dataManager: DataManager = .shared,
-        userManager: UserManager = .shared,
-        translationService: TranslationService = .shared,
-        storyService: GeminiService = .shared,
-        storeManager: StoreManager = .shared
+        dataManager: DataManager? = nil,
+        userManager: UserManager? = nil,
+        translationService: TranslationService? = nil,
+        storyService: StoryGenerationService? = nil,
+        storeManager: StoreManager? = nil
     ) {
-        self.dataManager = dataManager
-        self.userManager = userManager
-        self.translationService = translationService
-        self.storyService = storyService
-        self.storeManager = storeManager
-        self.languageSpaceManager = LanguageSpaceManager(dataManager: dataManager)
-        self.wordRepository = WordRepository(dataManager: dataManager)
-        self.storyRepository = StoryRepository(dataManager: dataManager)
+        self.dataManager = dataManager ?? .shared
+        self.userManager = userManager ?? .shared
+        self.translationService = translationService ?? .shared
+        self.storyService = storyService ?? .shared
+        self.storeManager = storeManager ?? .shared
+        self.languageSpaceManager = LanguageSpaceManager(dataManager: self.dataManager)
+        self.wordRepository = WordRepository(dataManager: self.dataManager)
+        self.storyRepository = StoryRepository(dataManager: self.dataManager)
     }
 }

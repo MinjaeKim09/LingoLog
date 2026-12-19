@@ -88,14 +88,12 @@ final class WordListViewModel: ObservableObject {
         // Saves are synchronous on the main context. Refresh explicitly instead of
         // waiting for a notification that may have been suppressed.
         wordRepository.suppressRefresh(true)
-        for objectID in objectIDsToDelete {
-            if let wordEntry = wordRepository.wordEntry(for: objectID) {
-                dataManager.deleteWord(wordEntry)
-            }
-        }
+        let entries = objectIDsToDelete.compactMap(wordRepository.wordEntry(for:))
+        let didSave = dataManager.deleteWords(entries)
         wordRepository.suppressRefresh(false)
         wordRepository.refresh()
         commitDelete()
         refresh()
+        if !didSave { wordRepository.refresh() }
     }
 }

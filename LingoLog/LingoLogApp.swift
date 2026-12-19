@@ -75,6 +75,9 @@ struct LingoLogApp: App {
             if newPhase == .active || newPhase == .background {
                 updateNotificationsAndBadge()
             }
+            if newPhase == .active {
+                Task { await environment.storeManager.verifyEntitlements() }
+            }
         }
     }
     
@@ -84,6 +87,7 @@ struct LingoLogApp: App {
             dueCount: environment.wordRepository.dueWords(
                 for: environment.languageSpaceManager.activeSpace?.learningLanguageCode
             ).count,
+            hasReviewableWords: environment.wordRepository.words(for: environment.languageSpaceManager.activeSpace?.learningLanguageCode).contains { !$0.isMastered },
             hour: environment.dataManager.notificationHour,
             minute: environment.dataManager.notificationMinute,
             notificationsEnabled: notificationsEnabled

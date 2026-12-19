@@ -6,6 +6,8 @@
       "ignore": [
         "node_modules",
         ".git",
+        ".secret.local",
+        ".env.local",
         "firebase-debug.log",
         "firebase-debug.*.log"
       ]

@@ -12,6 +12,16 @@ import UIKit
 @testable import LingoLog
 
 struct LingoLogTests {
+    @Test @MainActor func csvExportEscapesAndProtectsVocabularyText() {
+        let dataManager = DataManager(inMemory: true)
+        let word = WordEntry.create(in: dataManager.viewContext, word: "=SUM(A1)", translation: "a, \"quoted\" meaning", language: "ko", contextString: "line one\nline two")
+        word.dateAdded = Date(timeIntervalSince1970: 0)
+        let csv = CSVExporter.vocabularyExport([word])
+        #expect(csv.contains("\"'=SUM(A1)\""))
+        #expect(csv.contains("\"a, \"\"quoted\"\" meaning\""))
+        #expect(csv.contains("line one\nline two"))
+        #expect(csv.contains("1970-01-01T00:00:00Z"))
+    }
 
     @Test func eightDigitHexColorSeparatesARGBChannels() {
         let color = UIColor(Color(hex: "80112233"))

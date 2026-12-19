@@ -26,5 +26,7 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Run unit tests
+        run: xcodebuild -project LingoLog.xcodeproj -scheme LingoLog -destination 'platform=iOS Simulator,name=iPhone 16' test
       - name: Build Release app
         run: xcodebuild -project LingoLog.xcodeproj -scheme LingoLog -configuration Release -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build

@@ -3,7 +3,7 @@ import SwiftUI
 struct StoryView: View {
     let wordRepository: WordRepository
     let storyRepository: StoryRepository
-    let storyService: GeminiService
+    let storyService: StoryGenerationService
     let storeManager: StoreManager
     @ObservedObject var languageSpaceManager: LanguageSpaceManager
     
@@ -12,20 +12,22 @@ struct StoryView: View {
     init(
         wordRepository: WordRepository,
         storyRepository: StoryRepository,
-        storyService: GeminiService = .shared,
-        storeManager: StoreManager = .shared,
+        storyService: StoryGenerationService? = nil,
+        storeManager: StoreManager? = nil,
         languageSpaceManager: LanguageSpaceManager
     ) {
+        let resolvedStoryService = storyService ?? .shared
+        let resolvedStoreManager = storeManager ?? .shared
         self.wordRepository = wordRepository
         self.storyRepository = storyRepository
-        self.storyService = storyService
-        self.storeManager = storeManager
+        self.storyService = resolvedStoryService
+        self.storeManager = resolvedStoreManager
         self.languageSpaceManager = languageSpaceManager
         _viewModel = StateObject(wrappedValue: StoryViewModel(
             wordRepository: wordRepository,
             storyRepository: storyRepository,
-            geminiService: storyService,
-            storeManager: storeManager,
+            storyGenerationService: resolvedStoryService,
+            storeManager: resolvedStoreManager,
             languageSpaceManager: languageSpaceManager
         ))
     }

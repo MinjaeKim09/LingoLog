@@ -81,10 +81,16 @@ function translationFromGoogleResponse(data) {
   return translatedText;
 }
 
-function googleErrorMessage(data) {
-  return data && data.error && typeof data.error.message === "string"
-    ? data.error.message
-    : "Google Translate request failed.";
+function googleTranslationError(status, data) {
+  const details = data?.error?.errors;
+  const reasons = Array.isArray(details) ? details.map((detail) => detail?.reason) : [];
+  if (status === 403 && reasons.includes("dailyLimitExceeded")) {
+    return clientError("Online translation reached its daily limit. Try again tomorrow.", 429);
+  }
+  if (status === 429 || (status === 403 && (reasons.includes("userRateLimitExceeded") || reasons.includes("rateLimitExceeded")))) {
+    return clientError("Online translation is busy. Try again shortly.", 429);
+  }
+  return providerError(`Cloud Translation request failed with HTTP ${status}.`);
 }
 
 async function googleJSON(response) {
@@ -101,10 +107,10 @@ async function fetchSupportedLanguages(apiKey) {
   url.searchParams.set("target", "en");
   url.searchParams.set("model", "nmt");
 
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
   const data = await googleJSON(response);
   if (!response.ok) {
-    throw providerError(googleErrorMessage(data));
+    throw googleTranslationError(response.status, data);
   }
   return mapGoogleLanguages(data);
 }
@@ -122,10 +128,11 @@ async function translateWithGoogle(apiKey, payload) {
       format: "text",
       model: "nmt",
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   const data = await googleJSON(response);
   if (!response.ok) {
-    throw providerError(googleErrorMessage(data));
+    throw googleTranslationError(response.status, data);
   }
   return translationFromGoogleResponse(data);
 }
