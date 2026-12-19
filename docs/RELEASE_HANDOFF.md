@@ -1,3 +1,22 @@
+## November 16, 2026 — release preflight fixes
+
+- Deployed `generateDailyStoryV2` with `APP_STORE_ENVIRONMENT=Production`, Apple app ID `6809499793`, the sandbox fallback for TestFlight, and Groq secret version 1. Groq inference Zero Data Retention is enabled on the Free plan. A synthetic Korean story passed live generation and screening. Earlier builds receive HTTP 410 from `generateDailyStory`; the retired endpoint has no attached secrets. Both former LingoLog Gemini keys were revoked and their secret versions disabled.
+- Deployed `translation` with rate limiting keyed to verified App Check token data and an explicit daily-limit response. Cloud Translation has a 25,000-character daily quota. The live translation and Groq endpoints returned HTTP 401 without attestation.
+- Excluded `Secrets.plist` from the app target. The signed iPhone-only [1.0 build 5](https://appstoreconnect.apple.com/teams/eab802a4-9213-4723-b560-4ab8a5138ba3/apps/6809499793/testflight/ios/5649dbf1-04e7-4ee1-a6c6-c4b6f63f9d08) is Ready to Submit and assigned to the internal TestFlight group. The local App Store IPA at `/tmp/lingolog-build5-groq-export/LingoLog.ipa` contains neither legacy credential and uses the new Groq route. Build 3 is still the approved App Store submission.
+- The former Azure Translator credential returned HTTP 401. Rotated the bundled legacy Gemini key in the separate `stalk market` project, verified generation and batch embeddings using the new credential, updated that project's local configuration, and revoked its exposed key.
+- Published the Groq and translation rate-limit disclosures at the existing privacy URL. The iOS app requires fresh consent for Groq. An iPhone 17 Pro simulator on iOS 27.2 saved a word without online translation consent, and the 20 iOS unit tests and 25 backend tests passed.
+- Rebuilt the local StoreKit configuration using Xcode's current fixture schema. The iOS 27.2 simulator loaded the local `$2.99` monthly product and passed simulated purchase, restore, and expiration checks. Expiration was tested with automatic renewal disabled. Production receipt validation remains unverified end to end.
+
+## November 2, 2026 — build 3
+
+- Prepared and uploaded version 1.0 build 3 with the app target device family set to iPhone only (UIDeviceFamily `[1]`).
+- Signed Release archive: `/tmp/LingoLog-build3.xcarchive`; upload log: `/tmp/lingolog-build3-upload.log`. Xcode reported upload/export succeeded. Apple processing completed; build 3 is Ready to Submit and automatically assigned to the existing main group (one invited tester).
+- 19 unit/regression/consent tests passed on the connected physical iPhone; simulator service unavailable due to CoreSimulator version mismatch.
+- Build includes current pending iOS data-save, practice-session, story-quota-date, CSV-export, and accessibility changes. Backend changes were not deployed by this upload.
+- Paid Apps Agreement verified Active, effective November 2, 2026; bank and tax records also Active. EU trader declaration remains pending.
+- Physical TestFlight build 3 installed on the iPhone; existing learning data retained. Active sandbox entitlement recognized, and Apple subscription management displayed Daily Stories at $2.99/month. Live paid story generation succeeded and its quiz loaded with correct-answer feedback. Sandbox renewal cancellation was confirmed by Apple ("You’ve canceled your subscription"); access remains active until expiry, listed as November 2 without a time. Restore Purchases returned after owner authentication without a visible error; the already-active entitlement remained Active. Restoration from an inactive/new installation was not established. Fresh paywall/product loading and purchase remain unverified.
+- App Review reported subscription products missing on iPad Air M3 / iPadOS 27.2. This upload does not establish that sandbox loading/purchase is fixed. Verify build 3 from TestFlight before selecting/resubmitting it for App Review.
+
 # LingoLog v1 release handoff
 
 Updated September 10, 2026. Version 1.0 build 2 was rejected under Guideline 2.1 — Information Needed. The subscription group and product remain Ready for Review. Manual release is selected. The canonical response is prepared in `APP_REVIEW_RESPONSE.md`, but it has not been sent and the submission is unchanged.

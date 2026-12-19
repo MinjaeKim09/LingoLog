@@ -33,7 +33,7 @@ LingoLog helps you build a personal vocabulary collection from everyday reading,
 
 With an optional Daily Stories subscription, turn selected words into an AI-generated reading with comprehension questions and organize additional language spaces. Generate one story per subscription per UTC day, shared across your learning languages. AI-generated content may contain errors.
 
-Online translation uses Google Cloud Translation. Daily Stories uses Google Gemini. These features ask for your permission before sharing your words. No LingoLog account is required.
+Online translation uses Google Cloud Translation. Daily Stories uses Groq. These features ask for your permission before sharing your words. No LingoLog account is required.
 
 Daily Stories is an auto-renewing monthly subscription. The price is shown before purchase. Manage or cancel your subscription in your Apple account settings.
 

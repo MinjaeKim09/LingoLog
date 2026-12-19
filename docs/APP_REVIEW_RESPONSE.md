@@ -1,28 +1,31 @@
-# LingoLog App Review response — 1.0 (build 2)
+# LingoLog App Review notes — 1.0 (build 5)
 
-Status: response prepared, not sent. The App Store Connect submission is unchanged.
+LingoLog is an iPhone app for saving vocabulary, practicing recall, and reading optional personalized stories. No LingoLog account or review credentials are required.
+
+1. On first launch, choose German as the learning language and English for meanings. Open **Words**, tap **Add a word**, and save three pairs, such as *Haus / house*, *Freund / friend*, and *Regen / rain*. Manual entry works without translation consent.
+2. Open **Stories → Unlock stories** to test the Daily Stories Monthly subscription (`com.lingolog.dailystories.monthly`) with Apple's review sandbox. **More** also offers Restore Purchases and Manage Subscription.
+3. After unlocking, read and accept the Groq consent prompt, then choose **Create today’s story**. Open the story and its four-question quiz. The subscription allows one generated story per UTC day across all languages.
+
+Google Cloud Translation supplies optional online translation. Groq generates and screens stories through Firebase after the user provides separate consent. The backend uses Apple App Attest via Firebase App Check and verifies Apple's signed subscription transaction. The transaction proof stays on the backend. This build uses a separate story endpoint so consent granted to a prior provider does not apply to Groq.
+
+Privacy policy: https://minjaekim09.github.io/LingoLog/privacy.html
+
+## Historical App Review response — 1.0 (build 2)
+
+Status: response sent with the recording on November 1, 2026; App Review Information notes updated. The app remains rejected pending further review.
 
 This is the canonical response. After the physical-device evidence is added, paste the same finalized text into both the App Review reply and App Review Information → Notes.
 
 ## 1. Screen recording and review access
 
-Recording status: **NOT YET RECORDED**. Do not send this response until the placeholders below are replaced with the actual playable recording and test results.
+Recording status: **RECORDED AND ATTACHED TO THE APP REVIEW REPLY**. The 1 minute 54 second recording is at `/Users/minjaekim/Downloads/ScreenRecording_11-01-2026 16-41-44_1.MP4` (38 MB). It begins at the iPhone Home Screen and shows LingoLog launching, saving a word, recall practice, the subscription screen, story generation, a story quiz, and the local profile and purchase settings. The subscription screen shows the price, monthly duration, Terms, and Privacy links.
 
-- Recording attachment or URL: `[ADD PLAYABLE RECORDING]`
-- Device model: `[ADD PHYSICAL IPHONE MODEL]`
-- Public OS version: `[ADD IOS VERSION]`
-- App version/build: LingoLog 1.0 (build 2)
-- Test date: `[ADD TEST DATE]`
+- Recording attachment or URL: `Attached to the App Review reply on November 1, 2026`
+- Device model and iOS version: `iPhone 13 Pro Max, iOS 27.2`
+- App version/build in recording: `LingoLog 1.0 (build 2), confirmed by the developer`
+- Recording date: November 1, 2026
 
-The recording will begin by launching the submitted TestFlight build and will show the normal flow:
-
-1. Create a local profile and a Korean learning space with English meanings.
-2. Read and accept the translation disclosure, then save three fictional vocabulary entries.
-3. Open saved words, vocabulary practice, and study progress.
-4. Open Stories, read the sharing disclosure, and choose “Unlock stories.”
-5. Show the complete Daily Stories paywall, including the subscription title, monthly duration, localized price, renewal text, Restore Purchases, Terms, and Privacy links. Open both legal links.
-6. Complete a TestFlight sandbox purchase, generate a story, and complete its comprehension quiz.
-7. Create another language space, then demonstrate subscription restoration and management from More.
+The developer confirmed the device, iOS version, and build. The recording does not establish completion of all physical-device QA.
 
 LingoLog has no account registration, login, account deletion, public feed, user-to-user interaction, user-generated public content, reporting flow, or blocking flow. No credentials or sample files are required.
 
@@ -51,7 +54,7 @@ The current app configuration has no app-defined regional feature or content var
 
 ## 6. Regulated services and protected material
 
-LingoLog is a language-learning app and does not operate in a regulated industry. The shipped app bundle contains app UI and app-icon assets, not a catalog of third-party books, articles, music, photos, or other protected material. Final asset ownership/provenance must be confirmed by the account holder before sending this response; no additional regulated-service authorization is expected once that confirmation is complete.
+LingoLog is a language-learning app and does not operate in a regulated industry. The shipped app bundle contains app UI and app-icon assets, not a catalog of third-party books, articles, music, photos, or other protected material. The developer confirms ownership of or permission to use the bundled assets.
 
 ## 7. In-App Purchase
 
@@ -79,11 +82,11 @@ Partial physical-device smoke checks completed on September 10, 2026:
 
 Still unverified and required before sending:
 
-- Playable physical-iPhone recording of TestFlight build 2.
+- Physical-iPhone recording attached to the review reply on November 1, 2026.
 - Live sandbox purchase, paid story generation, restore, cancellation/expiry, and quota recovery. (Existing entitlement, management, story reading, and quiz completion were smoke-checked above.)
 - Production App Attest on a physical device and the deployed backend's live configuration.
 - Physical iPad testing, including landscape, accessibility, offline/error, reset, and larger-text checks.
 - Current Paid Apps Agreement, bank, and EU Digital Services Act trader-status requirements.
-- Owner confirmation of bundled-asset provenance.
+- Bundled-asset ownership or permission confirmed by the developer on November 1, 2026.
 
 The deployed environment must be confirmed as `APP_STORE_ENVIRONMENT=Production` with `DEV_SKIP_APPLE_VERIFICATION=false` before public release. The uncommitted `functions/index.js` Gemini model/schema change is not deployment evidence and must not be represented as live until deployed and tested.

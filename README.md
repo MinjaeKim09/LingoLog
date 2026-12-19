@@ -31,6 +31,7 @@ LingoLog is a high-fidelity iOS application designed for intermediate language l
 - **Mastery Calibration**: A 5-level system that tracks your familiarity with each word.
 - **Dynamic Scheduling**: Review intervals expand as mastery increases (1, 3, 7, 14, 30 days), optimizing long-term retention.
 - **Smart Quizzing**: The app dynamically filters "Due for Review" words, ensuring you only study what you're about to forget.
+- **Optional Refresh**: Mastered words leave the required queue and can be refreshed in small, least-recently-reviewed sessions after 30 days.
 
 ### Context-Aware Learning
 - **Real-time Translation**: Google Cloud Translation Basic v2, protected behind a Firebase HTTPS proxy.
@@ -80,7 +81,8 @@ Implementing a performant "Next Review Date" calculation directly within Core Da
 
 2. **Configure Firebase services:**
    - Deploy the Firebase Functions after setting `GOOGLE_TRANSLATE_API_KEY` as a Firebase secret and configuring `IOS_APP_ID`. See [`functions/README.md`](functions/README.md) for the exact endpoint contract and App Check setup.
-   - Set `TranslationFunctionURL` and `DailyStoriesFunctionURL` in `LingoLog/AppConfig.plist` to the deployed HTTPS endpoints. The app contains no provider API key and does not load a local secrets plist.
+- Set `TranslationFunctionURL` and `DailyStoriesFunctionURL` in `LingoLog/AppConfig.plist` to the deployed HTTPS endpoints. The app contains no provider API key and does not load a local secrets plist.
+- Daily Stories are limited to one generated story per subscription per UTC day; the app presents reset timing in the user’s local time.
 
 3. **Retire Azure safely:**
    - Deploy and validate the Firebase translation proxy first, then ship the app version that uses it.
