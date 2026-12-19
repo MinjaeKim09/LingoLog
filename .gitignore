@@ -21,3 +21,6 @@ build/
 xcuserdata/
 derivedData/
 .cursorignore
+
+# Exploratory icon prototypes (keep local; do not publish to GitHub Pages)
+docs/logo-prototypes/
